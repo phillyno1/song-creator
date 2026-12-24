@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "generator": "band-suite-song-creator",
+  "revision": "c1c79f060bea1440ea3581f951d647f48f0460d9",
+  "source": "legacy/band-lesson-book-randomizer/abcjs_song_creator.html",
+  "files": {
+    ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "abcjs_song_creator.html": "dca4114b7304ecebf91fcdcbd3abcf0a9b1c8022a211c31645a30bafe7e98f69",
+    "Bravura.woff": "98f0ab7922e9af19acbc0c0fde7ffc4efdcef3798404a16ebf976a03758ed6a5",
+    "Bravura.woff2": "5c25278c208ca455dc7c3c0c95d833e134aca6d740a023767af50d0dfa06ef82",
+    "BravuraText.woff": "3b56677746272c9e19e1bac2876fdf10b662d2f5e484a026daf423651f60d671",
+    "BravuraText.woff2": "a16b67100c68b9f4aa14e4992fac57d2b1206c5bf86e5124ab1ebb35ed4f3400",
+    "index.html": "dca4114b7304ecebf91fcdcbd3abcf0a9b1c8022a211c31645a30bafe7e98f69",
+    "licenses/abcjs-MIT.txt": "f44bd84b51e9d78b2507f95e49807a364c6e915817290a5e9f3dcc04213e2f67",
+    "licenses/Bravura-OFL.txt": "bdca252186865f3b2c0e76da4a4e335c14ba1d37f80194fca254ddfa88e84fbf",
+    "licenses/GPL-3.0.txt": "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0",
+    "licenses/jquery-MIT.txt": "44254c9a91a4647b9192584f17b2d27bf43696ba1ea16b0e88ac7bd6bf0780f1",
+    "licenses/jszip-LICENSE.txt": "566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4",
+    "licenses/LGPL-3.0.txt": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
+    "licenses/sources.json": "1afdb91cdc0b97bce66aef9df28b7e1c0c796048b54c0f145997579732953653",
+    "licenses/xml2abc.js": "5fe914337444ff5f3a1a54933b10a1c3aa9cfa8da2b7c63958a1462dcff14a78",
+    "README.md": "c43b2bbaeb5e63024faf43ba796f29f02e5d3d46068e7dea6541fd65d994f38d",
+    "song-creator-mobile.css": "685a30a6d142a8f366d29719fe4e41c2cb109d18d7778f447a74e4e371147b90",
+    "song-creator-voice-visibility.js": "aa879dabb3abfca5e3ead1973ed5803295c877892e3e86bb170675bc57230522",
+    "THIRD-PARTY-NOTICES.txt": "29f35075b679385cb2511016ccc2415364e4d0e535847b4075948f8d8f59902b"
+  }
+}

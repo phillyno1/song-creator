@@ -1,0 +1,32 @@
+[
+  {
+    "file": "abcjs-MIT.txt",
+    "url": "https://unpkg.com/abcjs@6.5.2/LICENSE.md",
+    "sha256": "f44bd84b51e9d78b2507f95e49807a364c6e915817290a5e9f3dcc04213e2f67"
+  },
+  {
+    "file": "jquery-MIT.txt",
+    "url": "https://raw.githubusercontent.com/jquery/jquery/1.11.1/MIT-LICENSE.txt",
+    "sha256": "44254c9a91a4647b9192584f17b2d27bf43696ba1ea16b0e88ac7bd6bf0780f1"
+  },
+  {
+    "file": "jszip-LICENSE.txt",
+    "url": "https://raw.githubusercontent.com/Stuk/jszip/v3.10.1/LICENSE.markdown",
+    "sha256": "566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4"
+  },
+  {
+    "file": "Bravura-OFL.txt",
+    "url": "https://raw.githubusercontent.com/steinbergmedia/bravura/master/LICENSE.txt",
+    "sha256": "bdca252186865f3b2c0e76da4a4e335c14ba1d37f80194fca254ddfa88e84fbf"
+  },
+  {
+    "file": "LGPL-3.0.txt",
+    "url": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/LGPL-3.0-or-later.txt",
+    "sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1"
+  },
+  {
+    "file": "GPL-3.0.txt",
+    "url": "https://raw.githubusercontent.com/spdx/license-list-data/main/text/GPL-3.0-or-later.txt",
+    "sha256": "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0"
+  }
+]

@@ -1,0 +1,44 @@
+Song Creator - Third-Party Notices
+
+This standalone edition is generated from the Song Creator source in the
+Band Suite repository. The licenses below apply to the named third-party
+components, not automatically to the rest of Band Suite or Song Creator.
+
+ABCJS 6.5.2
+Copyright (c) 2009-2024 Paul Rosen and Gregory Dyke. MIT license.
+https://github.com/paulrosen/abcjs
+License: licenses/abcjs-MIT.txt
+Loaded from the same versioned CDN URL used by Band Suite.
+
+jQuery 1.11.1
+Copyright 2014 jQuery Foundation and other contributors. MIT license.
+https://jquery.com/
+License: licenses/jquery-MIT.txt
+Included in the editor HTML, with its original notice retained.
+
+xml2abc-js, Revision 122
+Copyright (C) 2014-2025 Willem Vree. GNU Lesser General Public License.
+https://wim.vree.org/js/xml2abc.js
+Licenses: licenses/LGPL-3.0.txt and licenses/GPL-3.0.txt
+The unmodified, human-readable source is included in the editor HTML and
+separately as licenses/xml2abc.js. The library's notices remain intact.
+
+JSZip 3.10.1
+Copyright (c) 2009-2016 Stuart Knightley, David Duponchel,
+Franz Buchinger, Antonio Afonso.
+Dual licensed under MIT or GPLv3; this distribution uses the MIT option.
+https://stuk.github.io/jszip/
+License: licenses/jszip-LICENSE.txt
+Loaded from the same versioned CDN URL used by Band Suite.
+
+Bravura and Bravura Text
+Copyright Steinberg Media Technologies GmbH. Reserved Font Name: Bravura.
+SIL Open Font License 1.1. The bundled font files retain their original metadata.
+https://github.com/steinbergmedia/bravura
+License: licenses/Bravura-OFL.txt
+
+Audio playback uses ABCJS's existing external soundfont service. The site does
+not bundle recordings, sample songs, lesson books, or student submissions.
+See ABCJS's project documentation for its audio dependencies and attribution.
+
+License provenance and hashes: licenses/sources.json

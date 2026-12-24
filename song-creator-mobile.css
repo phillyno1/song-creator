@@ -1,0 +1,86 @@
+.songCreatorMobileBar, .songCreatorMobileView, .songCreatorMobileScoreBtn, .songCreatorMobileKeypad, #mobileNotationInput { display: none; }
+
+@media screen {
+  .song-creator-phone { --mobile-shell-offset: 0px; }
+  .song-creator-phone.mobile-keypad-open { --mobile-keypad-space: 214px; }
+  .song-creator-phone.mobile-keypad-open body { padding-bottom: calc(214px + env(safe-area-inset-bottom, 0px)); }
+  .song-creator-phone.mobile-keypad-open .songCreatorMobileKeypad {
+    display: grid; gap: 3px; position: fixed; bottom: 0; left: 0; right: 0; z-index: 35;
+    padding: 5px 5px calc(5px + env(safe-area-inset-bottom, 0px)); background: #edf3f6;
+    border-top: 1px solid #8197a4; outline: none;
+  }
+  .song-creator-phone .mobileKeypadRow { display: grid; grid-template-columns: repeat(var(--key-count, 7), minmax(0, 1fr)); gap: 3px; }
+  .song-creator-phone .mobileKeypadRow button {
+    min-width: 0; height: 38px; padding: 2px; font-size: 16px; letter-spacing: 0;
+    border: 1px solid #9eafb9; border-radius: 4px; background: #fff; color: #172b35; touch-action: manipulation;
+  }
+  .song-creator-phone .mobileKeypadRow button:active,
+  .song-creator-phone .mobileKeypadRow button[aria-pressed="true"] {
+    background: #b8dfd4; border-color: #176e58; box-shadow: inset 0 2px 3px #176e5840;
+  }
+  .song-creator-phone .mobileKeypadRow [data-key="Shift"], .song-creator-phone .mobileKeypadRow [data-key="Tab"] { font-size: 13px; }
+  .song-creator-phone .mobileKeypadRow [data-key="Copy"], .song-creator-phone .mobileKeypadRow [data-key="Paste"] { font-size: 11px; }
+  .song-creator-phone .app { padding: 6px; max-width: 100%; }
+  .song-creator-phone .songCreatorMobileBar {
+    display: flex; position: sticky; top: var(--mobile-shell-offset); z-index: 30;
+    align-items: center; justify-content: space-between; gap: 3px; padding: 6px;
+    background: #f4f7f9; border: 1px solid #afbdc7; border-radius: 6px;
+  }
+  .song-creator-phone .songCreatorMobileBar button { min-height: 36px; padding: 6px; font-size: 14px; }
+  .song-creator-phone .mobileModes, .song-creator-phone .mobileZoom { display: flex; align-items: center; gap: 3px; flex: 0 0 auto; }
+  .song-creator-phone .mobileModes [aria-pressed="true"] { background: #dcecf6; border-color: #27628a; }
+  .song-creator-phone .mobileZoom output { min-width: 32px; text-align: center; font-size: 13px; }
+  .song-creator-phone .mobileZoom button { width: 28px; padding: 5px; }
+  .song-creator-phone:not(.mobile-tools-open) .toolbar { display: none; }
+  .song-creator-phone.mobile-tools-open .toolbar {
+    position: fixed; top: calc(var(--mobile-shell-offset) + 52px); left: 6px; right: 6px;
+    z-index: 31; max-height: 55vh; max-height: 55dvh; overflow: auto;
+    padding: 6px; gap: 6px; background: #f2f6f9; border-radius: 6px;
+  }
+  .song-creator-phone .toolbar-row { gap: 5px; min-width: 0; }
+  .song-creator-phone .tool-group { padding: 4px; gap: 4px; max-width: 100%; border-radius: 6px; }
+  .song-creator-phone .tool-group:not(.collapsed) .group-body { display: flex; flex-wrap: wrap; width: auto; gap: 5px; }
+  .song-creator-phone .toolbar button { font-size: 14px; min-height: 36px; padding: 6px 8px; }
+  .song-creator-phone .toolbar input, .song-creator-phone .toolbar select { font-size: 16px; max-width: 100%; }
+  .song-creator-phone .render-panel { padding: 6px; margin-top: 6px; min-width: 0; overflow: hidden; }
+  .song-creator-phone .render-panel > .section-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 16px; margin-bottom: 6px; }
+  .song-creator-phone .songCreatorMobileView { display: inline-block; font-size: 16px; padding: 4px 6px; max-width: 140px; }
+  .song-creator-phone #renderPanel #paperViewport {
+    width: 100%; max-width: 100%; min-height: 160px; height: calc(100vh - var(--mobile-shell-offset) - 130px);
+    height: max(160px, calc(100dvh - var(--mobile-shell-offset) - 130px - var(--mobile-keypad-space, 0px) - env(safe-area-inset-bottom, 0px)));
+    max-height: none; overflow: auto; margin: 0; zoom: 1; transform: none;
+    -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y pinch-zoom; border-radius: 6px;
+    overscroll-behavior-x: contain; overscroll-behavior-y: auto;
+  }
+  .song-creator-phone #renderPanel #paper { max-width: none; min-height: 0; margin: 0; padding: 8px; }
+  .song-creator-phone #renderPanel.page-view #paper { width: 100%; }
+  .song-creator-phone #renderPanel.scroll-view #paper { width: max-content; min-width: 100%; }
+  .song-creator-phone.mobile-pan #paper { pointer-events: none; user-select: none; -webkit-user-select: none; }
+  .song-creator-phone #paper .abcjs-voice-name, .song-creator-phone #paper .abcjs-voice-name tspan { font-size: 11px !important; }
+  .song-creator-phone.mobile-pan #renderPanel.active-input-container #paperViewport { outline: none; box-shadow: none; border: 1px solid #8e99a3; }
+  .song-creator-phone .statusbar { font-size: 11px; gap: 8px; margin-top: 6px; }
+  .song-creator-phone .editor-panel { padding: 6px; margin-top: 6px; }
+  .song-creator-phone #abcEditor { min-height: 180px; padding: 8px; font-size: 16px; }
+  .song-creator-phone .editor-panel > .section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .song-creator-phone .songCreatorMobileScoreBtn { display: inline-block; font-size: 14px; min-height: 36px; }
+  .song-creator-phone #mobileNotationInput { display: block; position: fixed; top: calc(var(--mobile-shell-offset) + 52px); left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; pointer-events: none; }
+  .song-creator-phone .modal { padding: 8px; }
+  .song-creator-phone .modal-card { max-width: 100%; padding: 10px; }
+  .song-creator-phone:has(.band-suite-tool-shell) body { padding-top: 36px !important; }
+  .song-creator-phone .band-suite-tool-shell { height: 36px; gap: 6px; padding: 4px 6px; font-size: 12px; white-space: nowrap; }
+  .song-creator-phone .band-suite-tool-shell strong { font-size: 12px; }
+  .song-creator-phone .band-suite-tool-shell span { display: none; }
+  .song-creator-phone .band-suite-tool-shell a { padding: 4px 6px; }
+}
+
+@media screen and (orientation: landscape) and (max-height: 600px) {
+  .song-creator-phone.mobile-keypad-open { --mobile-keypad-space: 124px; }
+  .song-creator-phone.mobile-keypad-open body { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)); }
+  .song-creator-phone.mobile-keypad-open .songCreatorMobileKeypad { grid-template-columns: repeat(13, minmax(0, 1fr)); }
+  .song-creator-phone .mobileKeypadRow { display: contents; }
+  .song-creator-phone .mobileKeypadRow button { height: 36px; }
+  .song-creator-phone #renderPanel #paperViewport {
+    min-height: 96px;
+    height: max(96px, calc(100dvh - var(--mobile-shell-offset) - 130px - var(--mobile-keypad-space, 0px) - env(safe-area-inset-bottom, 0px)));
+  }
+}
