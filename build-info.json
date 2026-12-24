@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generator": "band-suite-song-creator",
-  "revision": "c1c79f060bea1440ea3581f951d647f48f0460d9",
+  "revision": "b46e8e4736afb5289e25294e057ecf20e4adfee4",
   "source": "legacy/band-lesson-book-randomizer/abcjs_song_creator.html",
   "files": {
     ".nojekyll": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -19,7 +19,7 @@
     "licenses/LGPL-3.0.txt": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1",
     "licenses/sources.json": "1afdb91cdc0b97bce66aef9df28b7e1c0c796048b54c0f145997579732953653",
     "licenses/xml2abc.js": "5fe914337444ff5f3a1a54933b10a1c3aa9cfa8da2b7c63958a1462dcff14a78",
-    "README.md": "c43b2bbaeb5e63024faf43ba796f29f02e5d3d46068e7dea6541fd65d994f38d",
+    "README.md": "29cd9de793a4920d7bc2a94b942265be7d34a8dbc625786db3f248b41cb622d5",
     "song-creator-mobile.css": "685a30a6d142a8f366d29719fe4e41c2cb109d18d7778f447a74e4e371147b90",
     "song-creator-voice-visibility.js": "aa879dabb3abfca5e3ead1973ed5803295c877892e3e86bb170675bc57230522",
     "THIRD-PARTY-NOTICES.txt": "29f35075b679385cb2511016ccc2415364e4d0e535847b4075948f8d8f59902b"
