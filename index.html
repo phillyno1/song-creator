@@ -1520,14 +1520,14 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
           <select id="transposeQualityMajorMinorSelect" disabled>
             <option value="">Select quality</option>
             <option value="minor">minor</option>
-            <option value="major">major</option>
+            <option value="major" selected>major</option>
           </select>
         </label>
         <label>Quality
           <select id="transposeQualityPerfectSelect" disabled>
             <option value="">Select quality</option>
             <option value="diminished">diminished</option>
-            <option value="perfect">perfect</option>
+            <option value="perfect" selected>perfect</option>
             <option value="augmented">augmented</option>
           </select>
         </label>
@@ -3987,6 +3987,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
             measureIndex,
             start: effectiveStart,
             rawStart: measureStart,
+            contentEnd: rawEnd,
             end: measureEnd,
             text: textSlice,
             closedByBarline: !!closedByBarline
@@ -4039,6 +4040,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
           measures: selectedMeasures.map(entry => ({
             measureIndex: entry.measureIndex,
             start: entry.start,
+            contentEnd: entry.contentEnd,
             end: entry.end,
             text: entry.text
           }))
@@ -4069,7 +4071,16 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
       const measureCountByVoice = {};
       const selectionByVoice = {};
       segmentEntries.forEach(([voiceId, segment]) => {
-        measuresByVoice[voiceId] = segment.text;
+        let copiedText = segment.text;
+        // Copy music, not the horizontal padding owned by its barline ranges.
+        // Token-derived bounds leave note spacing, annotations and comments intact.
+        [...(segment.measures || [])].reverse().forEach(measure => {
+          if (!Number.isInteger(measure.contentEnd) || measure.contentEnd >= measure.end) return;
+          const start = measure.contentEnd - segment.start;
+          const end = measure.end - segment.start;
+          copiedText = copiedText.slice(0, start) + copiedText.slice(end);
+        });
+        measuresByVoice[voiceId] = copiedText.replace(/[ \t]+$/, '');
         measureCountByVoice[voiceId] = segment.measureCount;
         selectionByVoice[voiceId] = {
           startMeasure: segment.startMeasure,
@@ -4328,7 +4339,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
           voiceId: item.targetVoiceId,
           sourceVoiceId: item.sourceVoiceId,
           transferMode: item.transferMode,
-          insertAt: item.segment.end,
+          insertAt: item.segment.measures?.at(-1)?.contentEnd ?? item.segment.end,
           insertedText: clipboard.measuresByVoice[item.sourceVoiceId],
           anchorStartMeasure: item.segment.startMeasure,
           anchorEndMeasure: item.segment.endMeasure,
@@ -4358,7 +4369,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
 
       const selectionAfterInsert = Object.fromEntries(insertions.map(item => [item.voiceId, {
         startMeasure: item.anchorEndMeasure + 1,
-        endMeasure: item.anchorEndMeasure + Math.max(0, item.insertedMeasureCount - 1)
+        endMeasure: item.anchorEndMeasure + Math.max(1, item.insertedMeasureCount)
       }]));
 
       pushUndoState(previousValue);
@@ -6388,16 +6399,29 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
     function getAllEditableTokens() {
       const tokens = [];
       parsedAbc.voiceOrder.forEach(voiceId => {
-        const range = getBodyRangeForVoice(voiceId);
-        if (!range) return;
-        const body = editor.value.slice(range.start, range.end);
-        tokens.push(...tokenizeVoiceBody(body, range.start, voiceId));
+        tokens.push(...getEditableTokensInVoice(voiceId));
       });
       return tokens.sort((a, b) => a.start - b.start);
     }
 
     function getEditableTokensInVoice(voiceId) {
-      return getAllEditableTokens().filter(t => t.voiceId === voiceId);
+      const source = editor.value;
+      let cache = getEditableTokensInVoice.cache;
+      // Keep only the current source snapshot; offsets and pitches must never
+      // survive a text change, Undo/Redo, or a change to this voice's starting key.
+      if (!cache || cache.source !== source) {
+        cache = { source, voices: new Map() };
+        getEditableTokensInVoice.cache = cache;
+      }
+      const key = getInitialKeySignatureForVoice(voiceId);
+      let entry = cache.voices.get(voiceId);
+      if (!entry || entry.key !== key) {
+        const range = getBodyRangeForVoice(voiceId);
+        const tokens = range ? tokenizeVoiceBody(source.slice(range.start, range.end), range.start, voiceId) : [];
+        entry = { key, tokens };
+        cache.voices.set(voiceId, entry);
+      }
+      return entry.tokens.slice();
     }
 
     function getNoteTokensInVoice(voiceId) {
@@ -8095,11 +8119,10 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
       }
 
       if (e.key.toLowerCase() === 'n') {
-        const selected = getAccidentalTarget();
-        if (selected) {
-          e.preventDefault();
-          if (applyAccidentalToSelection('natural')) return;
-        }
+        // An untargeted chord must not fall through to native textarea replacement.
+        e.preventDefault();
+        applyAccidentalToSelection('natural');
+        return;
       }
 
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && selectionSource === 'render' && e.shiftKey) {
@@ -10592,6 +10615,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
     }
 
     function openTransposeModal() {
+      updateTransposeQualityControls();
       document.getElementById('transposeModal').classList.remove('hidden');
     }
 
@@ -10631,25 +10655,10 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
       const majorMinorSelect = document.getElementById('transposeQualityMajorMinorSelect');
       const perfectSelect = document.getElementById('transposeQualityPerfectSelect');
 
-      majorMinorSelect.disabled = true;
-      perfectSelect.disabled = true;
-
-      if (!intervalValue) {
-        majorMinorSelect.value = '';
-        perfectSelect.value = '';
-        return;
-      }
-
-      if (isMajorMinorInterval(intervalValue)) {
-        majorMinorSelect.disabled = false;
-        perfectSelect.value = '';
-      } else if (isPerfectFamilyInterval(intervalValue)) {
-        perfectSelect.disabled = false;
-        majorMinorSelect.value = '';
-      } else {
-        majorMinorSelect.value = '';
-        perfectSelect.value = '';
-      }
+      majorMinorSelect.disabled = !isMajorMinorInterval(intervalValue);
+      perfectSelect.disabled = !isPerfectFamilyInterval(intervalValue);
+      if (majorMinorSelect.disabled || !majorMinorSelect.value) majorMinorSelect.value = 'major';
+      if (perfectSelect.disabled || !perfectSelect.value) perfectSelect.value = 'perfect';
     }
 
     function normalizeTransposeDirection() {
@@ -12323,6 +12332,11 @@ function transpose(direction, intervalNumber, quality, abcNotesSubstring, curren
       layer.style.display = exerciseRegionState.badgesVisible ? '' : 'none';
       if (!exerciseRegionState.badgesVisible) {
         exercisesLog('Visual badges hidden', { reason });
+        return;
+      }
+
+      if (!(editor.value || '').includes('[r:#')) {
+        exerciseRegionState.markers = [];
         return;
       }
 
