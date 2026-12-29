@@ -737,6 +737,26 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
       transform: translateY(1px);
     }
 
+    .rest-glyph {
+      font-family: 'Bravura', 'BravuraText', serif;
+      font-size: 32px;
+      font-weight: normal;
+      line-height: 1;
+      display: inline-block;
+      vertical-align: middle;
+      pointer-events: none;
+    }
+
+    #restsGroup [data-rest-length] {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 48px;
+      height: 38px;
+      padding: 2px 6px;
+      overflow: hidden;
+    }
+
     .barline-btn {
       min-width: 3.2em;
       min-height: 2.2em;
@@ -1224,6 +1244,18 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
           <button type="button" class="group-toggle" data-target="noteButtonsBody">Notes</button>
           <div class="group-body" id="noteButtonsBody"></div>
         </div>
+        <div class="tool-group collapsible-group collapsed" id="restsGroup">
+          <button type="button" class="group-toggle" data-target="restsGroupBody">Rests</button>
+          <div class="group-body" id="restsGroupBody">
+            <button type="button" data-rest-length="1" title="Whole rest" aria-label="Whole rest"><span class="rest-glyph" aria-hidden="true">&#xE4E3;</span></button>
+            <button type="button" data-rest-length="1/2" title="Half rest" aria-label="Half rest"><span class="rest-glyph" aria-hidden="true">&#xE4E4;</span></button>
+            <button type="button" data-rest-length="1/4" title="Quarter rest" aria-label="Quarter rest"><span class="rest-glyph" aria-hidden="true">&#xE4E5;</span></button>
+            <button type="button" data-rest-length="1/8" title="Eighth rest" aria-label="Eighth rest"><span class="rest-glyph" aria-hidden="true">&#xE4E6;</span></button>
+            <button type="button" data-rest-length="1/16" title="Sixteenth rest" aria-label="Sixteenth rest"><span class="rest-glyph" aria-hidden="true">&#xE4E7;</span></button>
+            <label>Measures <input type="number" id="multiMeasureRestCount" min="2" max="9999" step="1" value="4" style="width:80px;" /></label>
+            <button type="button" id="createMultiMeasureRestBtn" title="Insert after the selected measure. Multi-measure rests are intended for single-voice parts.">Create Multi-Measure Rest</button>
+          </div>
+        </div>
         <div class="tool-group collapsible-group collapsed" id="tupletGroup">
           <button type="button" class="group-toggle" data-target="tupletGroupBody">Tuplets</button>
           <div class="group-body" id="tupletGroupBody">
@@ -1597,6 +1629,10 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
     <div class="modal-card">
       <h3 class="section-title">Print Options</h3>
       <div class="small" style="margin-bottom:12px;">Choose what to send to the print preview.</div>
+      <div class="toolbar-row" style="flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <label><input type="checkbox" id="printMultiMeasureRests" /> Multi-measure rests in individual parts</label>
+        <label>Minimum consecutive measures <input type="number" id="printRestMinimum" min="2" max="9999" step="1" value="4" disabled style="width:80px;" /></label>
+      </div>
       <div class="toolbar-row" style="flex-wrap:wrap; gap:10px;">
         <button type="button" id="printFullScoreBtn">Print Full Score</button>
         <button type="button" id="printExtractedPartsBtn">Print Extracted Parts</button>
@@ -5640,6 +5676,38 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
       }
     }
 
+    function applySongCreatorMeasureNumbers(tune, tuneNumber, abcText) {
+      applyPickupMeasureNumbers(tune, tuneNumber, abcText);
+      if (!tune.lineBreaks) return;
+      const staves = tune.lines.filter(line => line.staff).map(line => line.staff);
+      if (staves.some(staff => staff.length !== 1 || staff[0].voices.length !== 1)) return;
+      const voices = staves.map(staff => staff[0].voices[0]);
+      if (!voices.some(voice => voice.some(element => element.rest?.type === 'multimeasure'))) return;
+      const header = String(abcText).split(/^K:/m)[0];
+      const starts = [...header.matchAll(/^\s*%%setbarnb\s+(-?\d+)/gmi)];
+      const intervals = [...header.matchAll(/^\s*%%(?:barnumbers|measurenb)\s+(\d+)/gmi)];
+      const interval = intervals.length ? Number(intervals[intervals.length - 1][1]) : 0;
+      let number = starts.length ? Number(starts[starts.length - 1][1]) : 1;
+      let occupied = false;
+      let count = 1;
+      staves.forEach(([staff], lineIndex) => {
+        if (Number.isInteger(staff.barNumber)) staff.barNumber = number;
+        staff.voices[0].forEach((element, index, voice) => {
+          if (element.el_type === 'note') {
+            occupied = true;
+            if (element.rest?.type === 'multimeasure') count = Number(element.rest.text) || 1;
+          } else if (element.el_type === 'bar') {
+            if (occupied) number += count;
+            occupied = false;
+            count = 1;
+            delete element.barNumber;
+            if (interval > 0 && number > 0 && number % interval === 0 && voice.slice(index + 1).some(next => next.el_type === 'note')) element.barNumber = number;
+          }
+        });
+        if (lineIndex > 0 && staff.barNumber <= 0) delete staff.barNumber;
+      });
+    }
+
     function setBarNumbersInAbc(abc, enabled) {
       const newline = abc.includes('\r\n') ? '\r\n' : '\n';
       const lines = abc.split(/\r?\n/).filter(line => !/^\s*%%barnumbers\b/i.test(line));
@@ -5799,7 +5867,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
 
     function getPageRenderOptions(staffwidthOverride = null) {
       const options = {
-        ...(parsedAbc.startingBarNumber === 0 ? { afterParsing: applyPickupMeasureNumbers } : {}),
+        afterParsing: applySongCreatorMeasureNumbers,
         staffwidth: getScaledLayoutStaffwidth(staffwidthOverride),
         scale: notationScale,
         paddingright: getLiveRenderPaddingRight(),
@@ -5909,7 +5977,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
 
     function getRenderAbcjsParams() {
       const base = {
-        afterParsing: applyPickupMeasureNumbers,
+        afterParsing: applySongCreatorMeasureNumbers,
         add_classes: true,
         selectionColor: '#235fda',
         dragColor: '#b23131',
@@ -6174,7 +6242,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
 
       const isWhitespace = ch => ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r';
       const isAccidental = ch => ch === '^' || ch === '_' || ch === '=';
-      const isNoteLetter = ch => /[A-Ga-gzx]/.test(ch || '');
+      const isNoteLetter = ch => /[A-Ga-gzxZX]/.test(ch || '');
       const parseBang = () => {
         const end = body.indexOf('!', i + 1);
         if (end === -1) return null;
@@ -6338,7 +6406,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
           if (ok && body[i] === ']') {
             i += 1;
             const closeBracketLocal = i;
-            while (i < body.length && /\d/.test(body[i])) i++;
+            while (i < body.length && /[\d/]/.test(body[i])) i++;
             const end = i;
             const duration = body.slice(closeBracketLocal, end);
             tokens.push({
@@ -6369,7 +6437,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
         }
         i = member.end;
         const pitchEndLocal = i;
-        while (i < body.length && /\d/.test(body[i])) i++;
+        while (i < body.length && /[\d/]/.test(body[i])) i++;
         const end = i;
         const duration = body.slice(pitchEndLocal, end);
 
@@ -7047,8 +7115,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
       updateReadouts();
     }
 
-    function insertRestNote() {
-      const entryRhythm = consumeEntryRhythm();
+    function insertRestNote(entryRhythm = consumeEntryRhythm()) {
       const suffix = entryRhythm.suffix;
       const token = 'z' + suffix + (entryRhythm.spaced ? ' ' : '');
       selectionState.tokenMode = 'token';
@@ -7835,6 +7902,41 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
       return turnSelectedNoteIntoRest();
     }
 
+    function insertRestOfLength(length) {
+      const unit = abcRestFraction(parsedAbc.unitLength || '1/16');
+      const value = abcRestFraction(length);
+      if (!unit || !value) return;
+      const [targetTop, targetBottom = 1] = String(length).split('/').map(Number);
+      const [unitTop, unitBottom = 1] = String(parsedAbc.unitLength || '1/16').split('/').map(Number);
+      let numerator = targetTop * unitBottom;
+      let denominator = targetBottom * unitTop;
+      let a = numerator, b = denominator;
+      while (b) [a, b] = [b, a % b];
+      numerator /= a;
+      denominator /= a;
+      const suffix = denominator === 1 ? (numerator === 1 ? '' : String(numerator)) : `${numerator}/${denominator}`;
+      pendingNextRhythm = null;
+      insertRestNote({ suffix, spaced: value >= 1 / 4 });
+    }
+
+    function createMultiMeasureRest() {
+      const input = document.getElementById('multiMeasureRestCount');
+      if (!input.reportValidity()) return;
+      const count = Number(input.value);
+      const visible = parsedAbc.voiceOrder.filter(id => !(parsedAbc.hiddenVoices || []).includes(id));
+      if (visible.length > 1 && !window.confirm('ABCJS cannot align multi-measure rests with individual measures in other voices. Insert this rest anyway? For aligned scores, use the individual-part print option instead.')) return;
+      const selected = getSelectedEditableToken();
+      const voiceId = selected?.voiceId || parsedAbc.activeVoice;
+      const measures = buildMeasureMapFromEditor().voices[voiceId] || [];
+      const measure = selected ? measures.find(item => selected.start >= item.rawStart && selected.start < item.contentEnd) : measures[measures.length - 1];
+      const range = getBodyRangeForVoice(voiceId);
+      if (!range) return;
+      const position = measure ? measure.contentEnd : range.end;
+      const separator = measure && !measure.closedByBarline ? '|' : '';
+      const text = `${separator}Z${count}|`;
+      replaceTokenByRange({ start: position, end: position, voiceId }, text, 'render', { playPreview: false });
+    }
+
     function transposeLastByStep(direction) {
       transformSelectedToken(selected => {
         if (selected.kind === 'note') {
@@ -8289,12 +8391,96 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
       };
     }
 
-    function getExtractedPartEntries() {
+    // Only collapse complete, unmarked rest measures. Structural changes stay visible.
+    function abcRestFraction(text) {
+      const value = String(text || '').trim();
+      if (/^C\|?$/.test(value)) return 1;
+      const match = value.match(/^(\d+(?:\+\d+)*)(?:\/(\d+))?$/);
+      if (!match) return null;
+      const numerator = match[1].split('+').reduce((sum, item) => sum + Number(item), 0);
+      const denominator = Number(match[2] || 1);
+      return numerator > 0 && denominator > 0 ? numerator / denominator : null;
+    }
+
+    function compressPartMultiMeasureRests(body, meter, unitLength, minimum = 4) {
+      const source = String(body || '');
+      const threshold = Number(minimum);
+      if (!Number.isInteger(threshold) || threshold < 2) return source;
+      const segments = [];
+      let start = 0;
+      for (let i = 0; i < source.length;) {
+        const ch = source[i];
+        if (ch === '%' || ((i === 0 || source[i - 1] === '\n') && /^[A-Za-z]:/.test(source.slice(i, i + 2)))) {
+          const end = source.indexOf('\n', i);
+          i = end < 0 ? source.length : end + 1;
+          continue;
+        }
+        if (ch === '"' || ch === '!' || ch === '{' || (ch === '[' && !/^[|1-9]/.test(source[i + 1] || ''))) {
+          const close = ch === '{' ? '}' : ch === '[' ? ']' : ch;
+          const end = source.indexOf(close, i + 1);
+          i = end < 0 ? source.length : end + 1;
+          continue;
+        }
+        const bar = source.slice(i).match(/^(?:\[\||\|\]|:\|:?|\|:|::|\|\||\|)(?:[1-9][\d,-]*)?/);
+        if (bar) {
+          segments.push({ start, end: i, bar: bar[0] });
+          i += bar[0].length;
+          start = i;
+        } else i += 1;
+      }
+      if (start < source.length) segments.push({ start, end: source.length, bar: '' });
+
+      let activeMeter = abcRestFraction(meter);
+      let activeUnit = abcRestFraction(unitLength);
+      let run = [];
+      const edits = [];
+      const flush = () => {
+        if (run.length >= threshold) edits.push({ start: run[0].restStart, end: run[run.length - 1].end, text: `Z${run.length}` });
+        run = [];
+      };
+      for (const segment of segments) {
+        let content = source.slice(segment.start, segment.end);
+        let prefixLength = 0;
+        let prefix;
+        while ((prefix = content.match(/^\s*(?:\[(?:K|M|L|I|Q):[^\]]*\]|(?:%%[^\n]*|[A-Za-z]:[^\n]*)\n)/))) {
+          flush();
+          const field = prefix[0].trim().match(/^\[?([ML]):([^\]\n]+)/);
+          if (field?.[1] === 'M') activeMeter = abcRestFraction(field[2]);
+          if (field?.[1] === 'L') activeUnit = abcRestFraction(field[2]);
+          prefixLength += prefix[0].length;
+          content = content.slice(prefix[0].length);
+        }
+        const restOnly = /^(?:\s*z(?:\d+(?:\/\d*)?|\/+\d*)?)+\s*$/.test(content);
+        let duration = 0;
+        if (restOnly) {
+          for (const match of content.matchAll(/z(\d+(?:\/\d*)?|\/+\d*)?/g)) {
+            const suffix = match[1] || '1';
+            const length = suffix.match(/^(\d+)?(\/+)(\d+)?$/);
+            const value = length ? Number(length[1] || 1) / (length[3] ? Number(length[3]) : 2 ** length[2].length) : Number(suffix);
+            duration += value * activeUnit;
+          }
+        }
+        if (restOnly && activeMeter && activeUnit && Math.abs(duration - activeMeter) < 1e-8) {
+          const whitespace = content.match(/^\s*/)[0].length;
+          run.push({ ...segment, restStart: segment.start + prefixLength + whitespace });
+        } else flush();
+        if (segment.bar !== '|') flush();
+      }
+      flush();
+      let result = source;
+      for (const edit of edits.reverse()) result = result.slice(0, edit.start) + edit.text + result.slice(edit.end);
+      return result;
+    }
+
+    function getExtractedPartEntries(options = {}) {
       return parsedAbc.voiceOrder
         .map(voiceId => {
           const voice = parsedAbc.voices[voiceId];
           const model = buildExtractedPartModel(voiceId);
           if (!voice || !model) return null;
+          if (options.multiMeasureRests) {
+            model.voices[voiceId].body = compressPartMultiMeasureRests(model.voices[voiceId].body, model.meter, model.unitLength, options.minimum);
+          }
           const voiceName = (voice.name && String(voice.name).trim()) || voiceId;
           const safeVoiceName = getPreferredSaveFileName(voiceName);
           const baseName = getPreferredSaveFileName(parsedAbc.title || 'untitled');
@@ -9042,7 +9228,10 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
         kind: 'score',
         abcText: BandSuiteVoiceVisibility.project(editor.value)
       };
-      const partEntries = getExtractedPartEntries().filter(entry => visible.has(entry.voiceId)).map(entry => ({
+      const partEntries = getExtractedPartEntries({
+        multiMeasureRests: document.getElementById('printMultiMeasureRests').checked,
+        minimum: Number(document.getElementById('printRestMinimum').value)
+      }).filter(entry => visible.has(entry.voiceId)).map(entry => ({
         kind: 'part',
         voiceId: entry.voiceId,
         abcText: entry.abcText
@@ -9146,6 +9335,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
         .print-page-content{width:100%;margin:0 auto;padding:0;box-sizing:border-box;}
         .print-system{display:block;width:100%;margin:0 auto;padding:0;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid;}
         .print-system > *{display:block;margin:0 auto;max-width:100%;height:auto;break-inside:avoid;page-break-inside:avoid;}
+        .print-system svg{display:block;max-width:100%;height:auto;}
         ${getPrintAnnotationCss()}
         @page{size:letter ${printOrientation};margin:0.35in;}
         @media print{
@@ -9218,6 +9408,12 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
               var x = view.x, width = view.width;
               svg.setAttribute('viewBox', [x, top, width, bottom - top].join(' '));
               svg.setAttribute('height', (bottom - top) * scale);
+              // ABCJS also clips each system in a fixed-height DIV. Resizing
+              // only the SVG leaves low ledger lines hidden by that wrapper.
+              for (var wrapper = svg.parentElement; wrapper && wrapper !== paper; wrapper = wrapper.parentElement) {
+                wrapper.style.height = 'auto';
+                wrapper.style.overflow = 'visible';
+              }
             });
           }
 
@@ -9336,6 +9532,11 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
     }
 
     function printNotation(mode = 'score') {
+      if (mode !== 'score' && document.getElementById('printMultiMeasureRests').checked && !document.getElementById('printRestMinimum').checkValidity()) {
+        openPrintOptionsModal();
+        document.getElementById('printRestMinimum').reportValidity();
+        return;
+      }
       const entries = buildPrintDocumentEntries(mode);
       if (!entries.length) { window.alert('No voices are visible. Show at least one voice before printing.'); return; }
       openPrintWindowForEntries(entries);
@@ -11423,6 +11624,11 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
     document.getElementById('openBtn').addEventListener('click', openAbcFile);
     document.getElementById('importXmlBtn').addEventListener('click', openMusicXmlImportFile);
     document.getElementById('printBtn').addEventListener('click', openPrintOptionsModal);
+    document.getElementById('printMultiMeasureRests').addEventListener('change', event => {
+      document.getElementById('printRestMinimum').disabled = !event.target.checked;
+    });
+    document.querySelectorAll('[data-rest-length]').forEach(button => button.addEventListener('click', () => insertRestOfLength(button.dataset.restLength)));
+    document.getElementById('createMultiMeasureRestBtn').addEventListener('click', createMultiMeasureRest);
     document.getElementById('printFullScoreBtn').addEventListener('click', () => {
       closePrintOptionsModal();
       printNotation('score');
@@ -12006,8 +12212,8 @@ function transpose(direction, intervalNumber, quality, abcNotesSubstring, curren
   let activeWrittenKeySig = changeKeySig ? activeTargetKeySig : activeSourceKeySig;
 
   let transposedNotesSubstring = changeKeySig ? `[K:${activeTargetKeySig}]` : "";
-  let outputMeasureAccidental = { A: null, B: null, C: null, D: null, E: null, F: null, G: null };
-  let sourceMeasureAccidental = { A: null, B: null, C: null, D: null, E: null, F: null, G: null };
+  let outputMeasureAccidental = {};
+  let sourceMeasureAccidental = {};
   let isADecoration = false;
   let isInQuotedAnnotation = false;
   let currentNote = "";
@@ -12025,8 +12231,17 @@ function transpose(direction, intervalNumber, quality, abcNotesSubstring, curren
   };
 
   const resetMeasureAccidentals = () => {
-    outputMeasureAccidental = { A: null, B: null, C: null, D: null, E: null, F: null, G: null };
-    sourceMeasureAccidental = { A: null, B: null, C: null, D: null, E: null, F: null, G: null };
+    outputMeasureAccidental = {};
+    sourceMeasureAccidental = {};
+  };
+
+  // Measure accidentals belong to a staff position, not every octave of a letter.
+  const accidentalPitchKey = note => {
+    const pitch = String(note || '').match(/^[=^_]*([A-Ga-g])([,']*)/);
+    if (!pitch) return '';
+    const octave = (pitch[1] === pitch[1].toLowerCase() ? 1 : 0)
+      + [...pitch[2]].reduce((offset, mark) => offset + (mark === "'" ? 1 : -1), 0);
+    return `${pitch[1].toUpperCase()}:${octave}`;
   };
 
   const normalizeLetter = (letter) => String(letter || "").toUpperCase();
@@ -12051,9 +12266,8 @@ function transpose(direction, intervalNumber, quality, abcNotesSubstring, curren
 
     if (accidentalValue !== null) return candidateBaseSemitone;
 
-    const inheritedAccidental = currentMeasureAccidental[candidateLetter] !== null
-      ? currentMeasureAccidental[candidateLetter]
-      : keySignatureAccidents[writtenKeySig][candidateLetter];
+    const inheritedAccidental = currentMeasureAccidental[accidentalPitchKey(candidate)]
+      ?? keySignatureAccidents[writtenKeySig][candidateLetter];
     return candidateBaseSemitone + inheritedAccidental;
   };
 
@@ -12066,8 +12280,9 @@ function transpose(direction, intervalNumber, quality, abcNotesSubstring, curren
 
     const keyAccidental = keySignatureAccidents[writtenKeySig][targetLetter];
     if (accidentalValue !== null && accidentalValue === keyAccidental) score -= 0.5;
-    if (currentMeasureAccidental[targetLetter] !== null && accidentalValue !== null && currentMeasureAccidental[targetLetter] === accidentalValue) score -= 0.75;
-    if (accidentalText === "=" && keyAccidental === 0 && currentMeasureAccidental[targetLetter] === null) score += 0.75;
+    const previousAccidental = currentMeasureAccidental[accidentalPitchKey(candidate)];
+    if (previousAccidental != null && accidentalValue !== null && previousAccidental === accidentalValue) score -= 0.75;
+    if (accidentalText === "=" && keyAccidental === 0 && previousAccidental == null) score += 0.75;
 
     return score;
   };
@@ -12086,6 +12301,7 @@ function transpose(direction, intervalNumber, quality, abcNotesSubstring, curren
     if (currentNote === "" || isAPitch === false) return;
 
     const sourceNoteText = currentNote;
+    const sourcePitchKey = accidentalPitchKey(sourceNoteText);
     const explicitSourceAccidental = sourceNoteText.match(/^(__|\^\^|_|\^|=)/);
     const hasExplicitSourceAccidental = !!explicitSourceAccidental;
 
@@ -12093,15 +12309,14 @@ function transpose(direction, intervalNumber, quality, abcNotesSubstring, curren
     if (hasExplicitSourceAccidental) {
       semitones = noteChars[sourceNoteText] + transposeValue;
     } else {
-      const inheritedSourceAccidental =
-        sourceMeasureAccidental[sourceLetterName] !== null
-          ? sourceMeasureAccidental[sourceLetterName]
-          : keySignatureAccidents[activeSourceKeySig][sourceLetterName];
+      const inheritedSourceAccidental = sourceMeasureAccidental[sourcePitchKey]
+        ?? keySignatureAccidents[activeSourceKeySig][sourceLetterName];
       semitones = noteChars[sourceNoteText] + transposeValue + inheritedSourceAccidental;
     }
 
-    const matches = Object.keys(noteChars).filter((key) => noteChars[key] === semitones);
-    let correctLetterMatches = matches.filter((value) => {
+    // Validate the pitch as written, including inherited key/measure accidentals.
+    // Suppressing symbols afterward can otherwise remove a required chord accidental.
+    let correctLetterMatches = Object.keys(noteChars).filter((value) => {
       const match = value.match(/^[=^_]*([A-Ga-g])/);
       if (!match) return false;
       if (match[1].toUpperCase() !== targetLetterName.toUpperCase()) return false;
@@ -12111,7 +12326,7 @@ function transpose(direction, intervalNumber, quality, abcNotesSubstring, curren
     if (!correctLetterMatches.length) {
       transposedNotesSubstring += sourceNoteText + nextChar;
       if (hasExplicitSourceAccidental) {
-        sourceMeasureAccidental[sourceLetterName] = accidentalSymbolToValue(explicitSourceAccidental[1]);
+        sourceMeasureAccidental[sourcePitchKey] = accidentalSymbolToValue(explicitSourceAccidental[1]);
       }
       isAPitch = false;
       currentNote = "";
@@ -12121,38 +12336,17 @@ function transpose(direction, intervalNumber, quality, abcNotesSubstring, curren
     correctLetterMatches.sort((a, b) => candidateScore(a, targetLetterName, activeWrittenKeySig, outputMeasureAccidental) - candidateScore(b, targetLetterName, activeWrittenKeySig, outputMeasureAccidental));
     currentNote = correctLetterMatches[0];
 
-    if (outputMeasureAccidental[targetLetterName] === null) {
-      if (
-        (currentNote[0] === "_" && keySignatureAccidents[activeWrittenKeySig][targetLetterName] === -1) ||
-        (currentNote[0] === "^" && keySignatureAccidents[activeWrittenKeySig][targetLetterName] === 1)
-      ) {
-        currentNote = currentNote.slice(1);
-      }
-    }
-
-    if (currentNote !== "") {
-      const accidentalMatch = currentNote.match(/^(__|\^\^|_|\^|=)/);
-      if (accidentalMatch) {
-        const sym2 = accidentalMatch[1];
-        const val2 = accidentalSymbolToValue(sym2);
-        const len2 = sym2.length;
-        if (outputMeasureAccidental[targetLetterName] !== null && outputMeasureAccidental[targetLetterName] === val2) {
-          currentNote = currentNote.slice(len2);
-        }
-      }
-    }
-
     transposedNotesSubstring += currentNote;
 
     if (currentNote !== "") {
       const accidentalMatch = currentNote.match(/^(__|\^\^|_|\^|=)/);
       if (accidentalMatch) {
-        outputMeasureAccidental[targetLetterName] = accidentalSymbolToValue(accidentalMatch[1]);
+        outputMeasureAccidental[accidentalPitchKey(currentNote)] = accidentalSymbolToValue(accidentalMatch[1]);
       }
     }
 
     if (hasExplicitSourceAccidental) {
-      sourceMeasureAccidental[sourceLetterName] = accidentalSymbolToValue(explicitSourceAccidental[1]);
+      sourceMeasureAccidental[sourcePitchKey] = accidentalSymbolToValue(explicitSourceAccidental[1]);
     }
 
     transposedNotesSubstring += nextChar;
@@ -12168,7 +12362,7 @@ function transpose(direction, intervalNumber, quality, abcNotesSubstring, curren
       activeTargetKeySig = getTransposedKeySignature(activeSourceKeySig, transposeValue);
       activeWrittenKeySig = changeKeySig ? activeTargetKeySig : activeSourceKeySig;
       resetMeasureAccidentals();
-      transposedNotesSubstring += `[K:${activeTargetKeySig}${keySigInfo.bassSuffix}]`;
+      transposedNotesSubstring += `[K:${activeWrittenKeySig}${keySigInfo.bassSuffix}]`;
       i = keySigInfo.endIndex;
       continue;
     }
@@ -12190,7 +12384,10 @@ function transpose(direction, intervalNumber, quality, abcNotesSubstring, curren
     }
 
     if (ch === "|") {
+      finalizeCurrentNote("");
       resetMeasureAccidentals();
+      transposedNotesSubstring += ch;
+      continue;
     }
 
     if (ch === "!") {
