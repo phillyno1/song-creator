@@ -2978,6 +2978,10 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
         if (containerId.startsWith('accidentalButtons')) btn.classList.add('accidental-btn');
         if (containerId.startsWith('barlineButtons')) btn.classList.add('barline-btn');
         btn.addEventListener('click', () => {
+          if (containerId.startsWith('barlineButtons') && isMeasureModeActive() && /^(?:\|\]|\|:|:\||::|\|\||\|[12]?)$/.test(token[1])) {
+            applyBarlineToMeasureModeSelection(token[1]);
+            return;
+          }
           if (containerId.startsWith('dynamicButtons') && token[1] === 'remove') {
             removeDynamicsFromSelection();
             focusSongCreatorTextArea();
@@ -4000,6 +4004,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
         const measures = [];
         let measureStart = range.start;
         let measureIndex = 0;
+        let hasMeasureContent = false;
 
         const finalizeMeasure = (rawEnd, closedByBarline) => {
           let measureEnd = Math.max(measureStart, rawEnd);
@@ -4034,11 +4039,16 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
 
         tokens.forEach(token => {
           if (token.kind === 'barline') {
-            finalizeMeasure(token.end, true);
-          }
+            // Adjacent markers (such as :| followed by |2) describe one boundary,
+            // not an empty measure. Keep leading markers with the following music.
+            if (hasMeasureContent) {
+              finalizeMeasure(token.end, true);
+              hasMeasureContent = false;
+            }
+          } else if (isTransformableToken(token)) hasMeasureContent = true;
         });
 
-        if (measureStart < range.end) {
+        if (hasMeasureContent && measureStart < range.end) {
           finalizeMeasure(range.end, false);
         }
 
@@ -4347,6 +4357,46 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
         insertedMeasureCountByVoice: Object.fromEntries(replacements.map(item => [item.voiceId, item.insertedMeasureCount])),
         insertedTextByVoice: Object.fromEntries(replacements.map(item => [item.voiceId, item.insertedText]))
       });
+      return true;
+    }
+
+    function applyBarlineToMeasureModeSelection(barline) {
+      if (!isMeasureModeActive() || selectionState.tokenMode !== 'measure') return false;
+      if (!/^(?:\|\]|\|:|:\||::|\|\||\|[12]?)$/.test(barline)) return false;
+      const selection = structuredClone(selectionState.measureMode.selectionByVoice || {});
+      const measureMap = buildMeasureMapFromEditor();
+      const replacements = [];
+      for (const [voiceId, range] of Object.entries(selection)) {
+        const measure = measureMap.voices[voiceId]?.[range.endMeasure];
+        // Full-score selections include short voices that have no music at this measure.
+        if (!measure) continue;
+        const tokens = getEditableTokensInVoice(voiceId);
+        if (measure.closedByBarline) {
+          const closingBar = tokens.find(token => token.kind === 'barline' && token.end === measure.contentEnd);
+          if (!closingBar) return false;
+          // Keep decorations and whitespace attached to the barline's prefix.
+          replacements.push({ start: closingBar.coreStart, end: closingBar.coreEnd });
+        } else {
+          const comments = [...editor.value.slice(measure.start, measure.contentEnd).matchAll(/"(?:\\.|[^"\\])*"|%[^\r\n]*/g)]
+            .filter(match => match[0].startsWith('%'))
+            .map(match => ({ start: measure.start + match.index, end: measure.start + match.index + match[0].length }));
+          const lastToken = tokens.filter(token => token.coreStart >= measure.start && token.end <= measure.contentEnd
+            && !comments.some(comment => token.coreStart >= comment.start && token.coreStart < comment.end)).at(-1);
+          if (!lastToken) return false;
+          replacements.push({ start: lastToken.end, end: lastToken.end });
+        }
+      }
+      const previousValue = editor.value;
+      let nextValue = previousValue;
+      replacements.sort((a, b) => b.start - a.start).forEach(({ start, end }) => {
+        nextValue = nextValue.slice(0, start) + barline + nextValue.slice(end);
+      });
+      if (nextValue === previousValue) return false;
+      pushUndoState(previousValue);
+      editor.value = nextValue;
+      syncEditorToModel();
+      refreshAbcjsEditor();
+      setMeasureModeSelectionByVoice(selection, 'barline:post-apply');
       return true;
     }
 
@@ -8292,6 +8342,15 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
       }
     }
 
+    function handleMeasureToolbarKeydown(event) {
+      if (event.defaultPrevented || selectionSource !== 'render') return;
+      const target = event.target;
+      if (target?.closest?.('input, textarea, select') || target?.isContentEditable) return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'c') return;
+      // Toolbar buttons keep keyboard focus, but the rendered measure selection still owns Copy.
+      if (copyMeasureModeSelectionToClipboard('toolbar-keydown')) event.preventDefault();
+    }
+
 
     function addTupletToken() {
       const division = Math.min(9, Math.max(2, Number(document.getElementById('tupletDivisionInput').value) || 3));
@@ -11734,6 +11793,7 @@ return u.writeall()}})();"undefined"!=typeof exports&&(exports.vertaal=vertaal,e
       updateActiveContainerBorder();
     });
     editor.addEventListener('copy', handleEditorCopy);
+    document.getElementById('songCreatorToolbar').addEventListener('keydown', handleMeasureToolbarKeydown);
     editor.addEventListener('paste', handleEditorPaste);
     editor.addEventListener('pointerdown', () => {
       if (!isProgrammaticTextSelection) {
